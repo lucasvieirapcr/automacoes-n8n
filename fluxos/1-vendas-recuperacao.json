@@ -131,8 +131,8 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        1100,
-        0
+        0,
+        300
       ],
       "parameters": {
         "rules": {
@@ -244,8 +244,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1340,
-        -320
+        240,
+        140
       ],
       "parameters": {
         "conditions": {
@@ -277,8 +277,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1580,
-        -260
+        460,
+        140
       ],
       "parameters": {
         "method": "PUT",
@@ -300,8 +300,8 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        1800,
-        -260
+        680,
+        140
       ],
       "parameters": {
         "resume": "timeInterval",
@@ -316,8 +316,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2020,
-        -260
+        900,
+        140
       ],
       "parameters": {
         "method": "GET",
@@ -336,8 +336,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2240,
-        -260
+        1120,
+        140
       ],
       "parameters": {
         "conditions": {
@@ -369,8 +369,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2480,
-        -280
+        1340,
+        140
       ],
       "parameters": {
         "method": "POST",
@@ -392,8 +392,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1580,
-        -40
+        240,
+        260
       ],
       "parameters": {
         "method": "PUT",
@@ -415,8 +415,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1800,
-        -40
+        460,
+        260
       ],
       "parameters": {
         "method": "POST",
@@ -438,8 +438,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1580,
-        140
+        240,
+        360
       ],
       "parameters": {
         "method": "PUT",
@@ -461,8 +461,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1800,
-        140
+        460,
+        360
       ],
       "parameters": {
         "method": "POST",
@@ -484,8 +484,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1580,
-        320
+        240,
+        460
       ],
       "parameters": {
         "method": "PUT",
@@ -507,8 +507,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1800,
-        320
+        460,
+        460
       ],
       "parameters": {
         "method": "POST",

@@ -62,6 +62,10 @@ function desenhar(nodes, ligacoes) {
   const linhas = ligacoes.map(([de, para]) => {
     const [x1, y1] = [onde[de][0] + L, onde[de][1] + A / 2];
     const [x2, y2] = [onde[para][0], onde[para][1] + A / 2];
+    if (x2 < x1) {
+      const y = (y1 + y2) / 2;
+      return `<path d="M${x1} ${y1}h14V${y - 40}H${x2 - 14}V${y2}h14"/>`;
+    }
     const meio = (x1 + x2) / 2;
     return `<path d="M${x1} ${y1}C${meio} ${y1} ${meio} ${y2} ${x2} ${y2}"/>`;
   });
@@ -70,7 +74,7 @@ function desenhar(nodes, ligacoes) {
     const cor = CORES[n.type.split(".")[1]];
     return `<rect x="${x}" y="${y}" width="${L}" height="${A}" rx="10" fill="#fff" stroke="#cbd5e1"/><rect x="${x}" y="${y + 12}" width="4" height="${A - 24}" rx="2" fill="${cor}"/><text x="${x + 16}" y="${y + 29}">${n.name}</text>`;
   });
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${w} ${h}" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#0f172a"><rect x="${minX}" y="${minY}" width="${w}" height="${h}" fill="#f8fafc"/><g fill="none" stroke="#94a3b8" stroke-width="2">${linhas.join("")}</g>${caixas.join("")}</svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${w} ${h}" width="${w}" height="${h}" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#0f172a"><rect x="${minX}" y="${minY}" width="${w}" height="${h}" fill="#f8fafc"/><g fill="none" stroke="#94a3b8" stroke-width="2">${linhas.join("")}</g>${caixas.join("")}</svg>\n`;
 }
 
 function salvar(arquivo, id, name, nodes, ligacoes) {
@@ -120,7 +124,7 @@ return $input.all().map(({ json }) => {
       options: {},
     }),
     http("Buscar no CRM", 880, 0, "GET", contato),
-    no("Que aviso é?", "switch", 3.2, 1100, 0, {
+    no("Que aviso é?", "switch", 3.2, 0, 300, {
       rules: {
         values: ["carrinho_abandonado", "compra_aprovada", "pagamento_recusado", "compra_cancelada"].map((tipo) => ({
           conditions: condicao("={{ $('Ler aviso').item.json.tipo }}", tipo),
@@ -130,18 +134,18 @@ return $input.all().map(({ json }) => {
       },
       options: {},
     }),
-    se("Já comprou?", 1340, -320, "={{ $json.etapa ?? '' }}", "cliente"),
-    http("CRM: carrinho aberto", 1580, -260, "PUT", contato, `{ nome: ${nome}, etapa: 'carrinho_aberto' }`),
-    no("Esperar uma hora", "wait", 1.1, 1800, -260, { resume: "timeInterval", amount: "={{ Number($env.ESPERA_CARRINHO_SEGUNDOS) }}", unit: "seconds" }, { webhookId: "espera-carrinho" }),
-    http("Conferir CRM de novo", 2020, -260, "GET", contato),
-    se("Ainda em aberto?", 2240, -260, "={{ $json.etapa ?? '' }}", "carrinho_aberto"),
-    http("Lembrete de carrinho", 2480, -280, "POST", "/mensagens", mensagem(`'Oi, ' + ${nome} + '! Seu carrinho ainda está guardado. Posso ajudar com alguma dúvida?'`)),
-    http("CRM: cliente", 1580, -40, "PUT", contato, `{ nome: ${nome}, etapa: 'cliente' }`),
-    http("Enviar acesso", 1800, -40, "POST", "/mensagens", mensagem(`'Oi, ' + ${nome} + '! Sua compra foi aprovada. Este é o seu acesso ao curso.'`)),
-    http("CRM: recusado", 1580, 140, "PUT", contato, `{ nome: ${nome}, etapa: 'pagamento_recusado' }`),
-    http("Oferecer outra forma", 1800, 140, "POST", "/mensagens", mensagem(`'Oi, ' + ${nome} + '. O pagamento não passou. Quer tentar outro cartão ou Pix?'`)),
-    http("CRM: cancelado", 1580, 320, "PUT", contato, `{ nome: ${nome}, etapa: 'cancelado' }`),
-    http("Perguntar o motivo", 1800, 320, "POST", "/mensagens", mensagem(`'Oi, ' + ${nome} + '. Seu cancelamento foi feito. Pode contar o motivo?'`)),
+    se("Já comprou?", 240, 140, "={{ $json.etapa ?? '' }}", "cliente"),
+    http("CRM: carrinho aberto", 460, 140, "PUT", contato, `{ nome: ${nome}, etapa: 'carrinho_aberto' }`),
+    no("Esperar uma hora", "wait", 1.1, 680, 140, { resume: "timeInterval", amount: "={{ Number($env.ESPERA_CARRINHO_SEGUNDOS) }}", unit: "seconds" }, { webhookId: "espera-carrinho" }),
+    http("Conferir CRM de novo", 900, 140, "GET", contato),
+    se("Ainda em aberto?", 1120, 140, "={{ $json.etapa ?? '' }}", "carrinho_aberto"),
+    http("Lembrete de carrinho", 1340, 140, "POST", "/mensagens", mensagem(`'Oi, ' + ${nome} + '! Seu carrinho ainda está guardado. Posso ajudar com alguma dúvida?'`)),
+    http("CRM: cliente", 240, 260, "PUT", contato, `{ nome: ${nome}, etapa: 'cliente' }`),
+    http("Enviar acesso", 460, 260, "POST", "/mensagens", mensagem(`'Oi, ' + ${nome} + '! Sua compra foi aprovada. Este é o seu acesso ao curso.'`)),
+    http("CRM: recusado", 240, 360, "PUT", contato, `{ nome: ${nome}, etapa: 'pagamento_recusado' }`),
+    http("Oferecer outra forma", 460, 360, "POST", "/mensagens", mensagem(`'Oi, ' + ${nome} + '. O pagamento não passou. Quer tentar outro cartão ou Pix?'`)),
+    http("CRM: cancelado", 240, 460, "PUT", contato, `{ nome: ${nome}, etapa: 'cancelado' }`),
+    http("Perguntar o motivo", 460, 460, "POST", "/mensagens", mensagem(`'Oi, ' + ${nome} + '. Seu cancelamento foi feito. Pode contar o motivo?'`)),
   ],
   [
     ["Aviso do pagamento", "Ler aviso"],
