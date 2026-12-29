@@ -1,0 +1,172 @@
+{
+  "id": "marketingCampanhas",
+  "name": "3. Marketing: resumo semanal das campanhas",
+  "nodes": [
+    {
+      "id": "nota-40",
+      "name": "Nota -40",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -240
+      ],
+      "parameters": {
+        "content": "## Marketing\nToda segunda às 8h, busca o resultado das campanhas, calcula custo por lead e retorno, e manda o resumo com o que pausar ou ampliar.",
+        "width": 560,
+        "height": 160
+      }
+    },
+    {
+      "id": "segunda-a-s-8h",
+      "name": "Segunda às 8h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        -80
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "pedir-agora",
+      "name": "Pedir agora",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "campanhas",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "campanhas"
+    },
+    {
+      "id": "buscar-campanhas",
+      "name": "Buscar campanhas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.URL_SERVICOS }}/campanhas",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "analisar",
+      "name": "Analisar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const reais = (v) => 'R$ ' + v.toFixed(2).replace('.', ',');\nconst linhas = $input.first().json.campanhas.map((c) => {\n  const cpl = c.leads ? c.investimento / c.leads : null;\n  const roas = c.investimento ? c.receita / c.investimento : 0;\n  const acao = c.investimento < 200 ? 'aguardar mais dados' : roas < 1 ? 'pausar' : roas >= 4 ? 'ampliar' : 'manter';\n  return { ...c, cpl, roas, acao };\n}).sort((a, b) => b.roas - a.roas);\n\nconst investimento = linhas.reduce((s, c) => s + c.investimento, 0);\nconst receita = linhas.reduce((s, c) => s + c.receita, 0);\nconst texto = [\n  'Resumo das campanhas',\n  'Investimento: ' + reais(investimento) + ' | Receita: ' + reais(receita) + ' | Retorno: ' + (receita / investimento).toFixed(2),\n  ...linhas.map((c) => c.nome + ': custo por lead ' + (c.cpl === null ? 'sem leads' : reais(c.cpl)) + ', retorno ' + c.roas.toFixed(2) + ' -> ' + c.acao),\n].join('\\n');\nreturn [{ json: { texto, linhas } }];"
+      }
+    },
+    {
+      "id": "enviar-resumo",
+      "name": "Enviar resumo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.URL_SERVICOS }}/mensagens",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ para: 'time-marketing', canal: 'chat', texto: $json.texto }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    }
+  ],
+  "connections": {
+    "Segunda às 8h": {
+      "main": [
+        [
+          {
+            "node": "Buscar campanhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir agora": {
+      "main": [
+        [
+          {
+            "node": "Buscar campanhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar campanhas": {
+      "main": [
+        [
+          {
+            "node": "Analisar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analisar": {
+      "main": [
+        [
+          {
+            "node": "Enviar resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "pinData": {}
+}

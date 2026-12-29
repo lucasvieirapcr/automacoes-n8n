@@ -1,0 +1,318 @@
+{
+  "id": "crmQualificacao",
+  "name": "2. CRM: qualificação de leads",
+  "nodes": [
+    {
+      "id": "nota-40",
+      "name": "Nota -40",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -240
+      ],
+      "parameters": {
+        "content": "## CRM\nLimpa o cadastro do formulário, dá uma nota ao lead e decide: lead quente vai para o vendedor na hora, os outros recebem conteúdo.",
+        "width": 560,
+        "height": 160
+      }
+    },
+    {
+      "id": "formula-rio-do-site",
+      "name": "Formulário do site",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "lead"
+    },
+    {
+      "id": "pontuar-lead",
+      "name": "Pontuar lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const PONTOS_CARGO = { diretoria: 30, gerencia: 20, analista: 10 };\nconst PONTOS_ORIGEM = { indicacao: 25, busca: 15, evento: 15, anuncio: 5 };\nconst GRATUITOS = ['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'yahoo.com.br'];\n\nreturn $input.all().map(({ json }) => {\n  const f = json.body ?? {};\n  const email = String(f.email ?? '').trim().toLowerCase();\n  if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email)) throw new Error('lead sem e-mail válido');\n\n  const motivos = [];\n  let nota = 0;\n  const somar = (pontos, motivo) => { if (pontos) { nota += pontos; motivos.push(motivo + ' +' + pontos); } };\n  somar(PONTOS_CARGO[f.cargo] ?? 0, 'cargo');\n  somar(PONTOS_ORIGEM[f.origem] ?? 0, 'origem');\n  somar(GRATUITOS.includes(email.split('@')[1]) ? 0 : 15, 'e-mail da empresa');\n  somar(f.pediu_contato === true ? 30 : 0, 'pediu contato');\n\n  return { json: {\n    email,\n    nome: String(f.nome ?? '').trim() || 'sem nome',\n    telefone: String(f.telefone ?? '').replace(/\\D/g, ''),\n    origem: f.origem ?? 'desconhecida',\n    nota,\n    motivos,\n    temperatura: nota >= 60 ? 'quente' : nota >= 30 ? 'morno' : 'frio',\n  } };\n});"
+      }
+    },
+    {
+      "id": "buscar-no-crm",
+      "name": "Buscar no CRM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.URL_SERVICOS }}/contatos/{{ encodeURIComponent($('Pontuar lead').item.json.email) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "ja-e-cliente-",
+      "name": "Já é cliente?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cliente",
+              "leftValue": "={{ $json.etapa ?? '' }}",
+              "rightValue": "cliente",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "avisar-o-cs",
+      "name": "Avisar o CS",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        -120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.URL_SERVICOS }}/mensagens",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ para: 'time-cs', canal: 'chat', texto: $('Pontuar lead').item.json.nome + ' já é cliente e preencheu o formulário de novo.' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "salvar-lead",
+      "name": "Salvar lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        80
+      ],
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $env.URL_SERVICOS }}/contatos/{{ encodeURIComponent($('Pontuar lead').item.json.email) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ nome: $('Pontuar lead').item.json.nome, telefone: $('Pontuar lead').item.json.telefone, origem: $('Pontuar lead').item.json.origem, nota: $('Pontuar lead').item.json.nota, etapa: 'lead_' + $('Pontuar lead').item.json.temperatura }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "lead-quente-",
+      "name": "Lead quente?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "quente",
+              "leftValue": "={{ $('Pontuar lead').item.json.temperatura }}",
+              "rightValue": "quente",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "avisar-o-vendedor",
+      "name": "Avisar o vendedor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1360,
+        -20
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.URL_SERVICOS }}/mensagens",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ para: 'time-vendas', canal: 'chat', texto: 'Lead quente (' + $('Pontuar lead').item.json.nota + '): ' + $('Pontuar lead').item.json.nome + '. ' + $('Pontuar lead').item.json.motivos.join(', ') }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "enviar-conteu-do",
+      "name": "Enviar conteúdo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1360,
+        180
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.URL_SERVICOS }}/mensagens",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ para: $('Pontuar lead').item.json.email, canal: 'email', texto: 'Oi, ' + $('Pontuar lead').item.json.nome + '! Separamos uma aula grátis para você começar.' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    }
+  ],
+  "connections": {
+    "Formulário do site": {
+      "main": [
+        [
+          {
+            "node": "Pontuar lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pontuar lead": {
+      "main": [
+        [
+          {
+            "node": "Buscar no CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar no CRM": {
+      "main": [
+        [
+          {
+            "node": "Já é cliente?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Já é cliente?": {
+      "main": [
+        [
+          {
+            "node": "Avisar o CS",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Salvar lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Salvar lead": {
+      "main": [
+        [
+          {
+            "node": "Lead quente?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead quente?": {
+      "main": [
+        [
+          {
+            "node": "Avisar o vendedor",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enviar conteúdo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "pinData": {}
+}

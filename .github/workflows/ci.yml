@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  fluxos:
+    name: Fluxos no n8n
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ESPERA_CARRINHO_SEGUNDOS: "4"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Arquivos gerados estão em dia
+        run: node scripts/gerar_fluxos.mjs && git diff --exit-code
+
+      - run: docker compose up -d --wait
+      - run: sh scripts/instalar.sh
+      - run: node --test testes/fluxos.test.mjs
+
+      - name: Logs em caso de falha
+        if: failure()
+        run: docker compose logs --tail 200

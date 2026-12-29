@@ -1,0 +1,712 @@
+{
+  "id": "vendasRecuperacao",
+  "name": "1. Vendas: recuperação de carrinho e pagamento",
+  "nodes": [
+    {
+      "id": "nota-40",
+      "name": "Nota -40",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -260
+      ],
+      "parameters": {
+        "content": "## Vendas\nRecebe os avisos da plataforma de pagamento, atualiza o CRM e fala com o cliente. O carrinho abandonado espera uma hora e **confere o CRM de novo** antes do lembrete.",
+        "width": 560,
+        "height": 180
+      }
+    },
+    {
+      "id": "aviso-do-pagamento",
+      "name": "Aviso do pagamento",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pagamento",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "pagamento"
+    },
+    {
+      "id": "ler-aviso",
+      "name": "Ler aviso",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const tipos = ['carrinho_abandonado', 'compra_aprovada', 'pagamento_recusado', 'compra_cancelada'];\nreturn $input.all().map(({ json }) => {\n  const { id, tipo, nome, email } = json.body ?? {};\n  if (!id || !email || !tipos.includes(tipo)) {\n    throw new Error('aviso inválido: precisa de id, email e um tipo conhecido');\n  }\n  return { json: { id: String(id), tipo, nome: nome || 'cliente', email: String(email).trim().toLowerCase() } };\n});"
+      }
+    },
+    {
+      "id": "registrar-aviso",
+      "name": "Registrar aviso",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.URL_SERVICOS }}/eventos",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ id: 'pagamento-' + $json.id }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "aviso-novo-",
+      "name": "Aviso novo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "novo",
+              "leftValue": "={{ $json.novo }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "buscar-no-crm",
+      "name": "Buscar no CRM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.URL_SERVICOS }}/contatos/{{ encodeURIComponent($('Ler aviso').item.json.email) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "que-aviso-e-",
+      "name": "Que aviso é?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "carrinho_abandonado",
+                    "leftValue": "={{ $('Ler aviso').item.json.tipo }}",
+                    "rightValue": "carrinho_abandonado",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "carrinho_abandonado"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "compra_aprovada",
+                    "leftValue": "={{ $('Ler aviso').item.json.tipo }}",
+                    "rightValue": "compra_aprovada",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "compra_aprovada"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "pagamento_recusado",
+                    "leftValue": "={{ $('Ler aviso').item.json.tipo }}",
+                    "rightValue": "pagamento_recusado",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "pagamento_recusado"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "compra_cancelada",
+                    "leftValue": "={{ $('Ler aviso').item.json.tipo }}",
+                    "rightValue": "compra_cancelada",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "compra_cancelada"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ja-comprou-",
+      "name": "Já comprou?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1340,
+        -320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cliente",
+              "leftValue": "={{ $json.etapa ?? '' }}",
+              "rightValue": "cliente",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "crm-carrinho-aberto",
+      "name": "CRM: carrinho aberto",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1580,
+        -260
+      ],
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $env.URL_SERVICOS }}/contatos/{{ encodeURIComponent($('Ler aviso').item.json.email) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ nome: $('Ler aviso').item.json.nome, etapa: 'carrinho_aberto' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "esperar-uma-hora",
+      "name": "Esperar uma hora",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1800,
+        -260
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ Number($env.ESPERA_CARRINHO_SEGUNDOS) }}",
+        "unit": "seconds"
+      },
+      "webhookId": "espera-carrinho"
+    },
+    {
+      "id": "conferir-crm-de-novo",
+      "name": "Conferir CRM de novo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2020,
+        -260
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.URL_SERVICOS }}/contatos/{{ encodeURIComponent($('Ler aviso').item.json.email) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "ainda-em-aberto-",
+      "name": "Ainda em aberto?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        -260
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "carrinho_aberto",
+              "leftValue": "={{ $json.etapa ?? '' }}",
+              "rightValue": "carrinho_aberto",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "lembrete-de-carrinho",
+      "name": "Lembrete de carrinho",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2480,
+        -280
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.URL_SERVICOS }}/mensagens",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ para: $('Ler aviso').item.json.email, canal: 'whatsapp', texto: 'Oi, ' + $('Ler aviso').item.json.nome + '! Seu carrinho ainda está guardado. Posso ajudar com alguma dúvida?' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "crm-cliente",
+      "name": "CRM: cliente",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1580,
+        -40
+      ],
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $env.URL_SERVICOS }}/contatos/{{ encodeURIComponent($('Ler aviso').item.json.email) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ nome: $('Ler aviso').item.json.nome, etapa: 'cliente' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "enviar-acesso",
+      "name": "Enviar acesso",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1800,
+        -40
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.URL_SERVICOS }}/mensagens",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ para: $('Ler aviso').item.json.email, canal: 'whatsapp', texto: 'Oi, ' + $('Ler aviso').item.json.nome + '! Sua compra foi aprovada. Este é o seu acesso ao curso.' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "crm-recusado",
+      "name": "CRM: recusado",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1580,
+        140
+      ],
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $env.URL_SERVICOS }}/contatos/{{ encodeURIComponent($('Ler aviso').item.json.email) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ nome: $('Ler aviso').item.json.nome, etapa: 'pagamento_recusado' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "oferecer-outra-forma",
+      "name": "Oferecer outra forma",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1800,
+        140
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.URL_SERVICOS }}/mensagens",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ para: $('Ler aviso').item.json.email, canal: 'whatsapp', texto: 'Oi, ' + $('Ler aviso').item.json.nome + '. O pagamento não passou. Quer tentar outro cartão ou Pix?' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "crm-cancelado",
+      "name": "CRM: cancelado",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1580,
+        320
+      ],
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $env.URL_SERVICOS }}/contatos/{{ encodeURIComponent($('Ler aviso').item.json.email) }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ nome: $('Ler aviso').item.json.nome, etapa: 'cancelado' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "perguntar-o-motivo",
+      "name": "Perguntar o motivo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1800,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.URL_SERVICOS }}/mensagens",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ para: $('Ler aviso').item.json.email, canal: 'whatsapp', texto: 'Oi, ' + $('Ler aviso').item.json.nome + '. Seu cancelamento foi feito. Pode contar o motivo?' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    }
+  ],
+  "connections": {
+    "Aviso do pagamento": {
+      "main": [
+        [
+          {
+            "node": "Ler aviso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler aviso": {
+      "main": [
+        [
+          {
+            "node": "Registrar aviso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar aviso": {
+      "main": [
+        [
+          {
+            "node": "Aviso novo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aviso novo?": {
+      "main": [
+        [
+          {
+            "node": "Buscar no CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar no CRM": {
+      "main": [
+        [
+          {
+            "node": "Que aviso é?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Que aviso é?": {
+      "main": [
+        [
+          {
+            "node": "Já comprou?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CRM: cliente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CRM: recusado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CRM: cancelado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Já comprou?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "CRM: carrinho aberto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM: carrinho aberto": {
+      "main": [
+        [
+          {
+            "node": "Esperar uma hora",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar uma hora": {
+      "main": [
+        [
+          {
+            "node": "Conferir CRM de novo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir CRM de novo": {
+      "main": [
+        [
+          {
+            "node": "Ainda em aberto?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ainda em aberto?": {
+      "main": [
+        [
+          {
+            "node": "Lembrete de carrinho",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM: cliente": {
+      "main": [
+        [
+          {
+            "node": "Enviar acesso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM: recusado": {
+      "main": [
+        [
+          {
+            "node": "Oferecer outra forma",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM: cancelado": {
+      "main": [
+        [
+          {
+            "node": "Perguntar o motivo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "pinData": {}
+}

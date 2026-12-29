@@ -1,0 +1,47 @@
+name: automacoes-n8n
+
+services:
+  servicos:
+    image: node:22-alpine
+    command: node /app/servidor.mjs
+    volumes:
+      - ./servicos:/app:ro
+    ports:
+      - "127.0.0.1:8300:8300"
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8300/estado"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  n8n:
+    image: n8nio/n8n:2.50.21
+    depends_on:
+      servicos:
+        condition: service_healthy
+    environment:
+      GENERIC_TIMEZONE: America/Sao_Paulo
+      TZ: America/Sao_Paulo
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_TEMPLATES_ENABLED: "false"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      URL_SERVICOS: http://servicos:8300
+      # Uma hora na vida real; segundos na demonstração e nos testes.
+      ESPERA_CARRINHO_SEGUNDOS: ${ESPERA_CARRINHO_SEGUNDOS:-3600}
+      NODE_OPTIONS: --max-old-space-size=512
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ./fluxos:/fluxos:ro
+    ports:
+      - "127.0.0.1:5678:5678"
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5678/healthz/readiness"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
+volumes:
+  n8n-data:
